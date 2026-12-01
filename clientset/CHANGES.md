@@ -1,5 +1,17 @@
 # Changes
 
+## 0.1.25 Dec 01 2026
+
+- feat: manage default ingress DNS and serving cert for hosted clusters
+- chore: bump to k8s 0.37 and pin released openshift/hypershift deps
+- chore(clientset): bump version to clientset/v0.1.27
+- added more testing of ECR env variables, fixed write-mode of ImageContainerSources
+- chore(clientset): bump version to clientset/v0.1.26
+- Remove incorrect kubelet association from ClusterConfiguration
+- chore(clientset): bump version to clientset/v0.1.25
+- feat(api): support HCP custom DNS domains
+
+
 ## 0.1.27 Nov 10 2026
 
 - added more testing of ECR env variables, fixed write-mode of ImageContainerSources
