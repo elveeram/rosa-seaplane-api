@@ -6,6 +6,7 @@ import (
 
 	hypershiftv1beta1 "github.com/openshift/hypershift/api/hypershift/v1beta1"
 
+	seaplanev1alpha1 "github.com/openshift-online/rosa-seaplane-api/api/v1alpha1"
 	"github.com/openshift-online/rosa-seaplane-api/api/v1alpha1/imagecontent"
 )
 
@@ -20,11 +21,6 @@ func mergeImageContentSources(service, customer []hypershiftv1beta1.ImageContent
 	for i, entry := range customer {
 		if prefix, protected := imagecontent.MatchedProtectedPrefix(entry.Source); protected {
 			return nil, fmt.Errorf("customer image content source %d uses protected registry namespace %q", i, prefix)
-		}
-		for j, mirror := range entry.Mirrors {
-			if prefix, protected := imagecontent.MatchedProtectedPrefix(mirror); protected {
-				return nil, fmt.Errorf("customer image content source %d mirror %d uses protected registry namespace %q", i, j, prefix)
-			}
 		}
 	}
 
@@ -70,4 +66,20 @@ func cloneImageContentSources(sources []hypershiftv1beta1.ImageContentSource) []
 		cloned[i] = *sources[i].DeepCopy()
 	}
 	return cloned
+}
+
+// customerImageContentSources converts customer-managed Day 2 image mirrors
+// into HyperShift imageContentSources entries.
+func customerImageContentSources(mirrors []seaplanev1alpha1.ImageMirror) ([]hypershiftv1beta1.ImageContentSource, error) {
+	out := make([]hypershiftv1beta1.ImageContentSource, 0, len(mirrors))
+	for i, mirror := range mirrors {
+		if mirror.Type != "" && mirror.Type != seaplanev1alpha1.ImageMirrorTypeDigest {
+			return nil, fmt.Errorf("image mirror %d type %q: only %q is supported", i, mirror.Type, seaplanev1alpha1.ImageMirrorTypeDigest)
+		}
+		out = append(out, hypershiftv1beta1.ImageContentSource{
+			Source:  mirror.Source,
+			Mirrors: append([]string(nil), mirror.Mirrors...),
+		})
+	}
+	return out, nil
 }

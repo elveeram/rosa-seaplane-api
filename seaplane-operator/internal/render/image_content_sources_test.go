@@ -84,32 +84,25 @@ func TestMergeImageContentSourcesRejectsCustomerCollision(t *testing.T) {
 	}
 }
 
-func TestMergeImageContentSourcesRejectsProtectedCustomerEntries(t *testing.T) {
-	tests := []struct {
-		name     string
-		customer hypershiftv1beta1.ImageContentSource
-	}{
-		{
-			name: "source",
-			customer: hypershiftv1beta1.ImageContentSource{
-				Source:  "quay.io/app-sre/image",
-				Mirrors: []string{"mirror.example.com/image"},
-			},
-		},
-		{
-			name: "mirror",
-			customer: hypershiftv1beta1.ImageContentSource{
-				Source:  "quay.io/example/image",
-				Mirrors: []string{"registry.redhat.io/openshift4/ose-cli"},
-			},
-		},
+func TestMergeImageContentSourcesRejectsProtectedCustomerSources(t *testing.T) {
+	customer := hypershiftv1beta1.ImageContentSource{
+		Source:  "quay.io/app-sre/image",
+		Mirrors: []string{"mirror.example.com/image"},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if _, err := mergeImageContentSources(nil, []hypershiftv1beta1.ImageContentSource{tt.customer}); err == nil || !strings.Contains(err.Error(), "protected registry namespace") {
-				t.Fatalf("mergeImageContentSources() error = %v, want protected namespace error", err)
-			}
-		})
+	if _, err := mergeImageContentSources(nil, []hypershiftv1beta1.ImageContentSource{customer}); err == nil || !strings.Contains(err.Error(), "protected registry namespace") {
+		t.Fatalf("mergeImageContentSources() error = %v, want protected namespace error", err)
+	}
+}
+
+// Protected prefixes are enforced on the mirror source only; a mirror pointing
+// at a protected registry is allowed (the DDR validates sources, not mirrors).
+func TestMergeImageContentSourcesAllowsProtectedMirrorTargets(t *testing.T) {
+	customer := hypershiftv1beta1.ImageContentSource{
+		Source:  "quay.io/example/image",
+		Mirrors: []string{"registry.redhat.io/openshift4/ose-cli"},
+	}
+	if _, err := mergeImageContentSources(nil, []hypershiftv1beta1.ImageContentSource{customer}); err != nil {
+		t.Fatalf("mergeImageContentSources() error = %v, want protected mirror allowed", err)
 	}
 }
 
@@ -205,5 +198,60 @@ func TestToHostedClusterSpecPreservesImageContentSources(t *testing.T) {
 	}
 	if len(got.ImageContentSources) != 1 || got.ImageContentSources[0].Source != want[0].Source || got.ImageContentSources[0].Mirrors[0] != want[0].Mirrors[0] {
 		t.Fatalf("ImageContentSources = %#v, want %#v", got.ImageContentSources, want)
+	}
+}
+
+func TestClusterResourcesMergesCustomerImageMirrors(t *testing.T) {
+	cluster := testCluster()
+	cluster.Spec.ImageMirrors = []seaplanev1alpha1.ImageMirror{{
+		ID:      "corp-registry",
+		Type:    seaplanev1alpha1.ImageMirrorTypeDigest,
+		Source:  "registry.example.com/team",
+		Mirrors: []string{"mirror.corp.com/team"},
+	}}
+	service := []hypershiftv1beta1.ImageContentSource{{
+		Source:  "quay.io/service/app",
+		Mirrors: []string{"mirror.example.com/service"},
+	}}
+
+	resources, err := ClusterResources(cluster, false, "f7a3.0.example.com", "", ECRMirrorConfig{}, service)
+	if err != nil {
+		t.Fatalf("ClusterResources() error = %v", err)
+	}
+	hostedCluster := hostedClusterFrom(t, resources)
+	if len(hostedCluster.Spec.ImageContentSources) != 2 {
+		t.Fatalf("rendered imageContentSources = %#v", hostedCluster.Spec.ImageContentSources)
+	}
+	if hostedCluster.Spec.ImageContentSources[0].Source != "quay.io/service/app" ||
+		hostedCluster.Spec.ImageContentSources[1].Source != "registry.example.com/team" {
+		t.Errorf("rendered imageContentSources = %#v, want deterministic sorted merge", hostedCluster.Spec.ImageContentSources)
+	}
+}
+
+func TestClusterResourcesRejectsUnsupportedImageMirrorType(t *testing.T) {
+	cluster := testCluster()
+	cluster.Spec.ImageMirrors = []seaplanev1alpha1.ImageMirror{{
+		ID:      "bad-type",
+		Type:    "tag",
+		Source:  "registry.example.com/team",
+		Mirrors: []string{"mirror.corp.com/team"},
+	}}
+	if _, err := ClusterResources(cluster, false, "f7a3.0.example.com", "", ECRMirrorConfig{}, nil); err == nil ||
+		!strings.Contains(err.Error(), `only "digest" is supported`) {
+		t.Fatalf("ClusterResources() error = %v, want unsupported type error", err)
+	}
+}
+
+func TestClusterResourcesRejectsProtectedImageMirrorSource(t *testing.T) {
+	cluster := testCluster()
+	cluster.Spec.ImageMirrors = []seaplanev1alpha1.ImageMirror{{
+		ID:      "protected",
+		Type:    seaplanev1alpha1.ImageMirrorTypeDigest,
+		Source:  "quay.io/app-sre/team",
+		Mirrors: []string{"mirror.corp.com/team"},
+	}}
+	if _, err := ClusterResources(cluster, false, "f7a3.0.example.com", "", ECRMirrorConfig{}, nil); err == nil ||
+		!strings.Contains(err.Error(), "protected registry namespace") {
+		t.Fatalf("ClusterResources() error = %v, want protected source error", err)
 	}
 }

@@ -371,10 +371,14 @@ func hostedCluster(cluster *seaplanev1alpha1.Cluster, clusterID, ns, hostedClust
 	// zero-egress environments plus any configured service entries. Widen the
 	// effective list only when service entries exist; otherwise keep whatever
 	// the service-set field already carries untouched.
+	customerEntries, err := customerImageContentSources(cluster.Spec.ImageMirrors)
+	if err != nil {
+		return Resource{}, fmt.Errorf("converting image mirrors for cluster %s/%s: %w", ns, clusterName, err)
+	}
 	serviceEntries := append(ecrImageContentSources(ecrMirror), serviceImageContentSources...)
-	if len(serviceEntries) > 0 {
-		combined := append(cloneImageContentSources(hcSpec.ImageContentSources), serviceEntries...)
-		ics, mergeErr := mergeImageContentSources(combined, nil)
+	if len(serviceEntries) > 0 || len(customerEntries) > 0 {
+		combinedService := append(cloneImageContentSources(hcSpec.ImageContentSources), serviceEntries...)
+		ics, mergeErr := mergeImageContentSources(combinedService, customerEntries)
 		if mergeErr != nil {
 			return Resource{}, fmt.Errorf("merging image content sources for cluster %s/%s: %w", ns, clusterName, mergeErr)
 		}

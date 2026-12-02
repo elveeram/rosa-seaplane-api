@@ -19,7 +19,11 @@ func TestValidateRepository(t *testing.T) {
 		{name: "empty", wantErr: "must not be empty"},
 		{name: "too long", value: "quay.io/" + strings.Repeat("a", MaxRepositoryNameChars), wantErr: "must not exceed"},
 		{name: "uppercase", value: "quay.io/Example/application", wantErr: "lowercase"},
-		{name: "wildcard", value: "quay.io/example/*", wantErr: "wildcards"},
+		{name: "wildcard host", value: "*.example.com/team/application", want: "*.example.com/team/application"},
+		{name: "wildcard host with port", value: "*.example.com:5000/team/application", want: "*.example.com:5000/team/application"},
+		{name: "wildcard in path", value: "quay.io/example/*", wantErr: "wildcard is only allowed"},
+		{name: "wildcard in middle of host", value: "foo*.example.com/team", wantErr: "wildcard is only allowed"},
+		{name: "wildcard with tag", value: "*.example.com/team/application:latest", wantErr: "invalid path segment"},
 		{name: "whitespace", value: "quay.io/example app", wantErr: "whitespace"},
 		{name: "familiar name", value: "busybox", wantErr: "canonical"},
 		{name: "url", value: "https://quay.io/example/application", wantErr: "registry/repository"},
@@ -76,6 +80,14 @@ func TestValidate(t *testing.T) {
 		t.Fatalf("Validate(valid) error = %v", err)
 	}
 
+	duplicateMirrors := []hypershiftv1beta1.ImageContentSource{{
+		Source:  valid[0].Source,
+		Mirrors: []string{valid[0].Mirrors[0], valid[0].Mirrors[0]},
+	}}
+	if err := Validate(duplicateMirrors); err != nil {
+		t.Fatalf("Validate(duplicate mirrors) error = %v, want duplicates allowed", err)
+	}
+
 	tests := []struct {
 		name    string
 		sources []hypershiftv1beta1.ImageContentSource
@@ -83,7 +95,6 @@ func TestValidate(t *testing.T) {
 	}{
 		{name: "missing mirrors", sources: []hypershiftv1beta1.ImageContentSource{{Source: "quay.io/example/application"}}, wantErr: "at least one mirror"},
 		{name: "duplicate sources", sources: []hypershiftv1beta1.ImageContentSource{valid[0], valid[0]}, wantErr: "duplicates"},
-		{name: "duplicate mirrors", sources: []hypershiftv1beta1.ImageContentSource{{Source: valid[0].Source, Mirrors: []string{valid[0].Mirrors[0], valid[0].Mirrors[0]}}}, wantErr: "duplicates"},
 		{name: "source equals mirror", sources: []hypershiftv1beta1.ImageContentSource{{Source: valid[0].Source, Mirrors: []string{valid[0].Source}}}, wantErr: "differ from source"},
 	}
 	for _, tt := range tests {

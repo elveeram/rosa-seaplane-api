@@ -77,6 +77,14 @@ type ClusterSpec struct {
 	// +optional
 	Tags map[string]string `json:"tags,omitempty"`
 
+	// ImageMirrors are customer-configured Day 2 image mirrors (IDMS entries).
+	// They are managed through the image-mirrors API and merged into the
+	// rendered HostedCluster by the operator.
+	// +k8s:openapi-gen=false
+	// +seaplane:write-mode=service-set
+	// +optional
+	ImageMirrors []ImageMirror `json:"imageMirrors,omitempty"`
+
 	// AccountID is the AWS account that owns this cluster.
 	// +k8s:openapi-gen=false
 	// +seaplane:write-mode=service-set
