@@ -139,6 +139,11 @@ func New(cfg *config.Config, dbClient *seaplanedb.Client, authorizer *authz.Auth
 	clusterRouter.HandleFunc("", clusterHandler.Create).Methods(http.MethodPost)
 	clusterRouter.HandleFunc("/{id}", clusterHandler.Get).Methods(http.MethodGet)
 	clusterRouter.HandleFunc("/{id}/labels", clusterHandler.Labels).Methods(http.MethodGet, http.MethodPatch)
+	clusterRouter.HandleFunc("/{id}/image_mirrors", clusterHandler.ListImageMirrors).Methods(http.MethodGet)
+	clusterRouter.HandleFunc("/{id}/image_mirrors", clusterHandler.CreateImageMirror).Methods(http.MethodPost)
+	clusterRouter.HandleFunc("/{id}/image_mirrors/{mirrorID}", clusterHandler.GetImageMirror).Methods(http.MethodGet)
+	clusterRouter.HandleFunc("/{id}/image_mirrors/{mirrorID}", clusterHandler.UpdateImageMirror).Methods(http.MethodPatch)
+	clusterRouter.HandleFunc("/{id}/image_mirrors/{mirrorID}", clusterHandler.DeleteImageMirror).Methods(http.MethodDelete)
 	clusterRouter.HandleFunc("/{id}", clusterHandler.Update).Methods(http.MethodPatch, http.MethodPut)
 	clusterRouter.HandleFunc("/{id}", clusterHandler.Delete).Methods(http.MethodDelete)
 

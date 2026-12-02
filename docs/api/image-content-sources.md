@@ -36,9 +36,11 @@ Example:
 - Service entries are never persisted in the customer-controlled Cluster spec,
   so a customer update cannot remove them.
 
-## Current scope
+## Customer-configured entries
 
-Customer-facing configuration of `spec.hostedCluster.imageContentSources` is not
-exposed yet: the field remains service-set and hidden in the field registry.
-Customer API support, per-entry IDs, and the v1 `rosa image-mirror`
-compatibility layer are tracked separately in ROSAENG-65153.
+Customer entries are managed through the Day 2
+[image mirrors API](image-mirrors.md) and stored as service-set state on the
+Cluster. `spec.hostedCluster.imageContentSources` itself remains service-set and
+hidden in the field registry; the operator merges the customer entries with the
+service entries described above when rendering the HostedCluster. ROSA CLI and
+Terraform client support remain follow-ups in ROSAENG-65153.
