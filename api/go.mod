@@ -3,6 +3,7 @@ module github.com/openshift-online/rosa-seaplane-api/api
 go 1.26.3
 
 require (
+	github.com/distribution/reference v0.6.0
 	github.com/openshift/api v0.0.0-20261028163820-1f109e9eefc7
 	github.com/openshift/hypershift/api v0.0.0-20261114214040-8401e2dc80dc
 	k8s.io/api v0.37.1
@@ -15,6 +16,7 @@ require (
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/modern-go/concurrent v0.0.0-20180306012644-bacd9c7ef1dd // indirect
 	github.com/modern-go/reflect2 v1.0.3-0.20250322232337-35a7c28c31ee // indirect
+	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	golang.org/x/net v0.58.0 // indirect
