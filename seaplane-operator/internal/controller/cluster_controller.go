@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sync"
 	"time"
 
@@ -642,6 +643,13 @@ func (r *ClusterReconciler) reconcileDelete(ctx context.Context, cluster *seapla
 	deleteCluster := cluster.DeepCopy()
 	deleteCluster.Spec.ImageMirrors = nil
 	deleteCluster.Spec.HostedCluster.ImageContentSources = nil
+	// A zero-egress marker must not block cleanup when platform mirrors are
+	// not (or no longer) configured.
+	if properties := deleteCluster.Spec.Properties; properties != nil {
+		properties = maps.Clone(properties)
+		delete(properties, "zero_egress")
+		deleteCluster.Spec.Properties = properties
+	}
 	resources, err := render.ClusterResources(deleteCluster, oidcSigningKeyExternal, baseDomain, r.RegionalConfig.ControlPlaneOperatorImage, render.ECRMirrorConfig{}, 0, nil)
 	if err != nil {
 		return ctrl.Result{}, fmt.Errorf("render cluster resources: %w", err)

@@ -321,6 +321,7 @@ func (h *ClusterHandler) decodeClusterCreateRequest(accountID string, body []byt
 	errs := h.validator.ValidateCreate(&req.Spec, featuregate.Default)
 	errs = append(errs, validation.ValidateCustomerAWSTags(req.Spec.Tags, "spec.tags")...)
 	errs = append(errs, validation.ValidateClusterAWSTagBudget(req.Spec.Tags)...)
+	errs = append(errs, validation.ValidateZeroEgressPropertyCreate(req.Spec.Properties, "spec.properties.zero_egress", len(h.serviceImageContentSources) > 0)...)
 	if len(errs) > 0 {
 		apiErr := ErrClusterValidation.WithErrors(errs)
 		return nil, &apiErr
@@ -357,6 +358,12 @@ func (h *ClusterHandler) decodeClusterCreateRequest(accountID string, body []byt
 				},
 			})
 			return nil, &validationErr
+		}
+	}
+
+	if raw, present := req.Spec.Properties[validation.ZeroEgressPropertyKey]; present {
+		if canonical, ok := validation.CanonicalZeroEgressProperty(raw); ok {
+			req.Spec.Properties[validation.ZeroEgressPropertyKey] = canonical
 		}
 	}
 
@@ -616,6 +623,10 @@ func (h *ClusterHandler) updateOnce(w http.ResponseWriter, r *http.Request, clus
 	if err := h.validator.PreserveServiceSet(&candidate.Spec, &cr.Spec, featuregate.Default); err != nil {
 		h.logger.Error("failed to preserve service-set fields", "error", err, "account_id", accountID, "cluster_name", clusterName)
 		writeAPIError(w, ErrClusterUpdateFailed, h.logger)
+		return nil, errResponded
+	}
+	if errs := validation.ValidateZeroEgressPropertyUpdate(cr.Spec.Properties, candidate.Spec.Properties, "spec.properties.zero_egress"); len(errs) > 0 {
+		writeAPIError(w, ErrClusterValidation.WithErrors(errs), h.logger)
 		return nil, errResponded
 	}
 	// Authorize the stored snapshot and every changed-field action before its CAS write.

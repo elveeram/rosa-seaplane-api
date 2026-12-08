@@ -437,6 +437,11 @@ func hostedCluster(cluster *seaplanev1alpha1.Cluster, clusterID, ns, hostedClust
 	if err != nil {
 		return Resource{}, fmt.Errorf("resolving platform image content sources for cluster %s/%s: %w", ns, clusterName, err)
 	}
+	if ZeroEgressRequested(cluster) && len(serviceEntries) == 0 {
+		// Fail closed: a zero-egress cluster without platform mirrors can never
+		// pull its images. Block rendering instead of creating a dead cluster.
+		return Resource{}, fmt.Errorf("cluster %s/%s sets spec.properties.zero_egress=true but no platform image content sources are configured (set ECR_MIRROR_* or SERVICE_IMAGE_CONTENT_SOURCES)", ns, clusterName)
+	}
 	if len(serviceEntries) > 0 || len(customerEntries) > 0 {
 		combinedService := append(cloneImageContentSources(hcSpec.ImageContentSources), serviceEntries...)
 		ics, mergeErr := mergeImageContentSources(combinedService, customerEntries)
